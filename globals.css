@@ -1,0 +1,43 @@
+export async function POST(request) {
+  try {
+    const payload = await request.json();
+
+    const cleanPayload = {
+      name: String(payload.name || '').slice(0, 120),
+      email: String(payload.email || '').slice(0, 180),
+      phone: String(payload.phone || '').slice(0, 40),
+      goal: String(payload.goal || '').slice(0, 120),
+      estimatedSaving: Number(payload.estimatedSaving || 0),
+      answers: payload.answers || {},
+      createdAt: new Date().toISOString(),
+      source: 'kesef-nozel-vercel'
+    };
+
+    if (!cleanPayload.email && !cleanPayload.phone) {
+      return Response.json({ ok: false, error: 'Missing contact details' }, { status: 400 });
+    }
+
+    const webhookUrl = process.env.LEADS_WEBHOOK_URL;
+
+    if (webhookUrl) {
+      const webhookResponse = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cleanPayload)
+      });
+
+      if (!webhookResponse.ok) {
+        return Response.json(
+          { ok: false, error: 'Webhook failed' },
+          { status: 502 }
+        );
+      }
+    } else {
+      console.log('Lead received without webhook:', cleanPayload);
+    }
+
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json({ ok: false, error: 'Bad request' }, { status: 400 });
+  }
+}
